@@ -52,6 +52,11 @@ export default function CreateInvoicePage() {
   const editId = searchParams.get('editId') || searchParams.get('id');
 
   const [existingInvoiceNumber, setExistingInvoiceNumber] = useState('');
+  const [customInvoiceNumber, setCustomInvoiceNumber] = useState('');
+  const [numberChecking, setNumberChecking] = useState(false);
+  const [numberError, setNumberError] = useState('');
+  const [numberSuccess, setNumberSuccess] = useState('');
+
   const [invoiceType, setInvoiceType] = useState<'vehicle' | 'client'>('vehicle');
   const [customers, setCustomers] = useState<any[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
@@ -118,6 +123,33 @@ export default function CreateInvoicePage() {
     }
   }, [editId]);
 
+  useEffect(() => {
+    if (!customInvoiceNumber || !customInvoiceNumber.trim()) {
+      setNumberError('');
+      setNumberSuccess('');
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setNumberChecking(true);
+      try {
+        const res = await api.checkInvoiceNumber(customInvoiceNumber.trim(), editId || undefined);
+        if (res.available) {
+          setNumberError('');
+          setNumberSuccess(res.message || 'Number is available');
+        } else {
+          setNumberSuccess('');
+          setNumberError(res.message || 'Already in use by an active invoice');
+        }
+      } catch (e: any) {
+        setNumberError(e.message || 'Failed to check number');
+        setNumberSuccess('');
+      } finally {
+        setNumberChecking(false);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [customInvoiceNumber, editId]);
+
   const loadExistingInvoice = async (id: string) => {
     setLoading(true);
     try {
@@ -125,6 +157,7 @@ export default function CreateInvoicePage() {
       if (res.success && res.invoice) {
         const inv = res.invoice;
         setExistingInvoiceNumber(inv.invoiceNumber);
+        setCustomInvoiceNumber(inv.invoiceNumber);
         setInvoiceType(inv.invoiceType);
         setSelectedCustomer(inv.customer);
         if (inv.vehicleNumber) setVehicleNumber(inv.vehicleNumber);
@@ -334,6 +367,11 @@ export default function CreateInvoicePage() {
     setError('');
     setDateError('');
 
+    if (numberError) {
+      setError(numberError);
+      return;
+    }
+
     if (!selectedCustomer) {
       setError('Please select or add a customer.');
       return;
@@ -361,7 +399,7 @@ export default function CreateInvoicePage() {
     try {
       const finalHsn = isCustomHsn ? customHsn.trim() || '998714' : hsnCode;
 
-      const payload = {
+      const payload: any = {
         invoiceType,
         invoiceDate,
         orderDate: orderDate || undefined,
@@ -383,6 +421,10 @@ export default function CreateInvoicePage() {
         notes,
         paymentTerms
       };
+
+      if (customInvoiceNumber.trim()) {
+        payload.invoiceNumber = customInvoiceNumber.trim();
+      }
 
       if (editId) {
         const res = await api.updateInvoice(editId, payload);
@@ -538,8 +580,45 @@ export default function CreateInvoicePage() {
           }}
         />
 
-        {/* Conditional Reference (Vehicle vs PO) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+        {/* Reference & Invoice Number Information */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2">
+          {/* Editable Invoice Number */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                Invoice Number {editId ? '*' : '(Editable)'}
+              </label>
+              {numberChecking && (
+                <span className="text-[10px] text-gray-400 animate-pulse">Checking...</span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={customInvoiceNumber}
+              onChange={(e) => setCustomInvoiceNumber(e.target.value)}
+              placeholder="e.g. DM/08/26-27 (Auto if empty)"
+              className={`w-full px-3.5 py-2.5 text-sm bg-gray-50 dark:bg-[#0E1522] border rounded-xl text-gray-900 dark:text-white focus:outline-none transition-all ${
+                numberError
+                  ? 'border-red-500 ring-2 ring-red-500/20'
+                  : numberSuccess
+                  ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                  : 'border-gray-200 dark:border-[#233048] focus:ring-2 focus:ring-[#F52B2B]/20 focus:border-[#F52B2B]'
+              }`}
+            />
+            {numberError && (
+              <p className="mt-1 text-[11px] text-red-500 font-medium flex items-center gap-1">
+                <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                <span>{numberError}</span>
+              </p>
+            )}
+            {numberSuccess && (
+              <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3 flex-shrink-0" />
+                <span>{numberSuccess}</span>
+              </p>
+            )}
+          </div>
+
           {invoiceType === 'vehicle' ? (
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">

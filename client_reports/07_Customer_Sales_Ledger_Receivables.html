@@ -1,0 +1,86 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Customer Sales Ledger & Receivables Aging - DEVI MOTORS</title>
+  <style>
+    body { font-family: 'Helvetica Neue', Arial, sans-serif; margin: 20px; color: #1f2937; }
+    .header { border-bottom: 2px solid #111827; padding-bottom: 12px; margin-bottom: 20px; }
+    .brand { font-size: 24px; font-weight: bold; color: #111827; }
+    .brand span { color: #F52B2B; }
+    .meta { font-size: 12px; color: #6b7280; margin-top: 4px; }
+    .report-title { font-size: 18px; font-weight: bold; margin: 16px 0 8px 0; color: #111827; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    th { background: #f3f4f6; color: #374151; font-weight: bold; text-align: left; padding: 9px 10px; border: 1px solid #e5e7eb; }
+    td { padding: 8px 10px; border: 1px solid #e5e7eb; }
+    tr:nth-child(even) { background: #fafafa; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+    .status-paid { color: #059669; font-weight: bold; }
+    .status-partial { color: #d97706; font-weight: bold; }
+    .status-due { color: #dc2626; font-weight: bold; }
+    .total-row { font-weight: bold; background: #f3f4f6 !important; }
+    .footer { margin-top: 30px; font-size: 11px; color: #9ca3af; text-align: center; border-top: 1px solid #e5e7eb; padding-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">DEVI <span>MOTORS</span></div>
+    <div class="meta">
+      T.C 17/2456-1, Jagathy, Thycaud P.O, Thiruvananthapuram | Ph: 9447138617 | GSTIN: 32BAAPJ2054E1ZG
+    </div>
+  </div>
+
+  <div class="report-title">CUSTOMER SALES LEDGER & OUTSTANDING RECEIVABLES REPORT</div>
+  <div class="meta" style="margin-bottom: 16px;">As on: 27/10/2026 | Financial Year: 2026-2027</div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Customer Name</th>
+        <th>Contact Mobile</th>
+        <th>Customer Type</th>
+        <th class="text-center">Invoices</th>
+        <th class="text-right">Total Billed (₹)</th>
+        <th class="text-right">Total Paid (₹)</th>
+        <th class="text-right">Balance Due (₹)</th>
+        <th class="text-center">Payment Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Arun Kumar</strong></td>
+        <td>9847012345</td>
+        <td>Individual (B2C)</td>
+        <td class="text-center">1</td>
+        <td class="text-right">16,284.00</td>
+        <td class="text-right">16,284.00</td>
+        <td class="text-right">0.00</td>
+        <td class="text-center status-paid">PAID (100%)</td>
+      </tr>
+      <tr>
+        <td><strong>Kalyani Motors Pvt Ltd</strong></td>
+        <td>9496112233</td>
+        <td>Corporate (B2B)</td>
+        <td class="text-center">1</td>
+        <td class="text-right">9,204.00</td>
+        <td class="text-right">5,000.00</td>
+        <td class="text-right">4,204.00</td>
+        <td class="text-center status-partial">PARTIALLY PAID</td>
+      </tr>
+      <tr class="total-row">
+        <td colspan="4"><strong>CONSOLIDATED PORTFOLIO TOTALS</strong></td>
+        <td class="text-right"><strong>₹ 25,488.00</strong></td>
+        <td class="text-right"><strong>₹ 21,284.00</strong></td>
+        <td class="text-right" style="color:#dc2626;"><strong>₹ 4,204.00</strong></td>
+        <td class="text-center"><strong>83.5% Collected</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="footer">
+    DEVI MOTORS Financial Management System • Accounts Receivable Statement
+  </div>
+</body>
+</html>

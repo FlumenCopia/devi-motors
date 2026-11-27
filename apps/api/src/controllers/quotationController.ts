@@ -4,7 +4,7 @@ import { InvoiceModel } from '../models/Invoice';
 import { CompanySettingsModel } from '../models/CompanySettings';
 import { AuditLogModel } from '../models/AuditLog';
 import { AuthRequest } from '../middleware/auth';
-import { getNextDocumentNumber, peekNextDocumentNumber } from '../services/counterService';
+import { getNextDocumentNumber, peekNextDocumentNumber, syncCounterIfHigher } from '../services/counterService';
 import { generateQuotationHtml, renderPdfBuffer } from '../services/pdfService';
 import {
   calculateLineItem,
@@ -12,6 +12,47 @@ import {
   numberToIndianWords,
   getFinancialYear
 } from '../shared';
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export async function checkQuotationNumberAvailable(req: Request, res: Response): Promise<void> {
+  try {
+    const { number, excludeId } = req.query;
+    if (!number || typeof number !== 'string' || !number.trim()) {
+      res.status(400).json({ success: false, message: 'Quotation number query parameter is required.' });
+      return;
+    }
+
+    const trimmed = number.trim();
+    const filter: any = {
+      quotationNumber: { $regex: new RegExp(`^${escapeRegex(trimmed)}$`, 'i') },
+      'isdelete.status': { $ne: true }
+    };
+    if (excludeId && typeof excludeId === 'string' && excludeId.match(/^[0-9a-fA-F]{24}$/)) {
+      filter._id = { $ne: excludeId };
+    }
+
+    const existing = await QuotationModel.findOne(filter);
+    if (existing) {
+      res.json({
+        success: true,
+        available: false,
+        message: `Quotation number "${trimmed}" is already in use by an active quotation.`
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      available: true,
+      message: `Quotation number "${trimmed}" is available.`
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+}
 
 export async function listQuotations(req: Request, res: Response): Promise<void> {
   try {
@@ -76,6 +117,7 @@ export async function getQuotation(req: Request, res: Response): Promise<void> {
 export async function createQuotation(req: AuthRequest, res: Response): Promise<void> {
   try {
     const {
+      quotationNumber: customQuotationNumber,
       quotationType = 'proposal_style',
       quotationDate,
       validUntil,
@@ -92,10 +134,31 @@ export async function createQuotation(req: AuthRequest, res: Response): Promise<
       lineItems
     } = req.body;
 
-    const { documentNumber, financialYear } = await getNextDocumentNumber(
-      'quotation',
-      quotationDate
-    );
+    let documentNumber = '';
+    let financialYear = '';
+
+    if (customQuotationNumber && typeof customQuotationNumber === 'string' && customQuotationNumber.trim()) {
+      const candidateNumber = customQuotationNumber.trim();
+      const activeExisting = await QuotationModel.findOne({
+        quotationNumber: { $regex: new RegExp(`^${escapeRegex(candidateNumber)}$`, 'i') },
+        'isdelete.status': { $ne: true }
+      });
+      if (activeExisting) {
+        res.status(400).json({
+          success: false,
+          message: `Quotation number "${candidateNumber}" is already in use by an active quotation.`
+        });
+        return;
+      }
+      documentNumber = candidateNumber;
+      const fy = getFinancialYear(quotationDate || new Date());
+      financialYear = fy.full;
+      await syncCounterIfHigher('quotation', documentNumber, quotationDate);
+    } else {
+      const nextDoc = await getNextDocumentNumber('quotation', quotationDate);
+      documentNumber = nextDoc.documentNumber;
+      financialYear = nextDoc.financialYear;
+    }
 
     let subtotalTaxable = 0;
     let totalCgst = 0;
@@ -199,7 +262,56 @@ export async function updateQuotation(req: AuthRequest, res: Response): Promise<
       return;
     }
 
-    Object.assign(quotation, req.body);
+    const { quotationNumber: newQuotationNumber, ...otherUpdates } = req.body;
+
+    // Validate and update quotation number if provided
+    if (newQuotationNumber && typeof newQuotationNumber === 'string' && newQuotationNumber.trim()) {
+      const trimmed = newQuotationNumber.trim();
+      if (trimmed !== quotation.quotationNumber) {
+        const activeExisting = await QuotationModel.findOne({
+          quotationNumber: { $regex: new RegExp(`^${escapeRegex(trimmed)}$`, 'i') },
+          _id: { $ne: quotation._id },
+          'isdelete.status': { $ne: true }
+        });
+        if (activeExisting) {
+          res.status(400).json({
+            success: false,
+            message: `Quotation number "${trimmed}" is already in use by an active quotation.`
+          });
+          return;
+        }
+
+        const oldNum = quotation.quotationNumber;
+        quotation.quotationNumber = trimmed;
+        if (!quotation.previousQuotationNumbers) {
+          quotation.previousQuotationNumbers = [];
+        }
+        if (oldNum && !quotation.previousQuotationNumbers.includes(oldNum)) {
+          quotation.previousQuotationNumbers.push(oldNum);
+        }
+        await syncCounterIfHigher('quotation', trimmed, quotation.quotationDate);
+
+        await AuditLogModel.create({
+          action: 'UPDATE_QUOTATION_NUMBER',
+          resource: 'Quotation',
+          resourceId: quotation._id.toString(),
+          details: {
+            field: 'quotationNumber',
+            oldValue: oldNum,
+            newValue: trimmed,
+            oldQuotationNumber: oldNum,
+            newQuotationNumber: trimmed,
+            previousQuotationNumbers: quotation.previousQuotationNumbers,
+            customerName: quotation.customer?.name,
+            timestamp: new Date(),
+            reason: 'Quotation number reallocated/edited'
+          },
+          performedBy: req.user?.name || 'Admin'
+        });
+      }
+    }
+
+    Object.assign(quotation, otherUpdates);
     await quotation.save();
     res.json({ success: true, quotation });
   } catch (error: any) {
@@ -389,6 +501,20 @@ export async function restoreQuotation(req: AuthRequest, res: Response): Promise
     const quotation = await QuotationModel.findById(id);
     if (!quotation) {
       res.status(404).json({ success: false, message: 'Quotation not found.' });
+      return;
+    }
+
+    // Verify that restoring won't create an active duplicate quotationNumber
+    const activeExisting = await QuotationModel.findOne({
+      quotationNumber: { $regex: new RegExp(`^${escapeRegex(quotation.quotationNumber)}$`, 'i') },
+      _id: { $ne: quotation._id },
+      'isdelete.status': { $ne: true }
+    });
+    if (activeExisting) {
+      res.status(400).json({
+        success: false,
+        message: `Cannot restore: Quotation number "${quotation.quotationNumber}" is currently in use by an active quotation. Please renumber or edit the active quotation before restoring.`
+      });
       return;
     }
 

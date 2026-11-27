@@ -17,7 +17,35 @@ export async function connectDB(): Promise<void> {
     // Ensure invoice counter sequence starts from 7 so the next invoice is DM/08/26-27
     try {
       const invoiceCollection = mongoose.connection.collection('invoices');
+      const quotationCollection = mongoose.connection.collection('quotations');
       const counterCollection = mongoose.connection.collection('counters');
+
+      // Drop legacy non-partial unique indexes if present so that deleted numbers can be reused
+      try {
+        const invIndexes = await invoiceCollection.indexes();
+        const legacyInvIdx = invIndexes.find(
+          (idx: any) => idx.name === 'invoiceNumber_1' && !idx.partialFilterExpression
+        );
+        if (legacyInvIdx) {
+          await invoiceCollection.dropIndex('invoiceNumber_1');
+          console.log('[MongoDB] Dropped legacy global unique index invoiceNumber_1 for partial uniqueness support');
+        }
+      } catch (idxErr) {
+        console.warn('[MongoDB] Invoice index check notice:', idxErr);
+      }
+
+      try {
+        const quotIndexes = await quotationCollection.indexes();
+        const legacyQuotIdx = quotIndexes.find(
+          (idx: any) => idx.name === 'quotationNumber_1' && !idx.partialFilterExpression
+        );
+        if (legacyQuotIdx) {
+          await quotationCollection.dropIndex('quotationNumber_1');
+          console.log('[MongoDB] Dropped legacy global unique index quotationNumber_1 for partial uniqueness support');
+        }
+      } catch (idxErr) {
+        console.warn('[MongoDB] Quotation index check notice:', idxErr);
+      }
 
       // 1. If an invoice DM/01/26-27 exists, migrate it to DM/08/26-27 as requested
       const inv01 = await invoiceCollection.findOne({ invoiceNumber: 'DM/01/26-27' });

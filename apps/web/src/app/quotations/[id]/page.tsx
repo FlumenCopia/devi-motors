@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   AlertCircle,
   CheckCircle,
+  CheckCircle2,
   Pencil,
   Trash2,
   RotateCcw
@@ -34,6 +35,67 @@ export default function QuotationDetailPage() {
   const [restoring, setRestoring] = useState(false);
 
   const [withSignature, setWithSignature] = useState(false);
+
+  // Edit Quotation Number Quick Modal
+  const [showEditNumberModal, setShowEditNumberModal] = useState(false);
+  const [newQuotationNumber, setNewQuotationNumber] = useState('');
+  const [savingNumber, setSavingNumber] = useState(false);
+  const [numberChecking, setNumberChecking] = useState(false);
+  const [numberError, setNumberError] = useState('');
+  const [numberSuccess, setNumberSuccess] = useState('');
+
+  useEffect(() => {
+    if (!showEditNumberModal || !newQuotationNumber || !newQuotationNumber.trim()) {
+      setNumberError('');
+      setNumberSuccess('');
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setNumberChecking(true);
+      try {
+        const res = await api.checkQuotationNumber(newQuotationNumber.trim(), quotation?._id);
+        if (res.available) {
+          setNumberError('');
+          setNumberSuccess(res.message || 'Number is available');
+        } else {
+          setNumberSuccess('');
+          setNumberError(res.message || 'Already in use by an active quotation');
+        }
+      } catch (e: any) {
+        setNumberError(e.message || 'Failed to check number');
+        setNumberSuccess('');
+      } finally {
+        setNumberChecking(false);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [newQuotationNumber, showEditNumberModal, quotation?._id]);
+
+  const handleSaveQuotationNumber = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newQuotationNumber.trim()) {
+      setNumberError('Quotation number cannot be blank.');
+      return;
+    }
+    if (numberError) return;
+
+    setSavingNumber(true);
+    try {
+      const res = await api.updateQuotation(quotation._id, {
+        quotationNumber: newQuotationNumber.trim()
+      });
+      if (res.success && res.quotation) {
+        setQuotation(res.quotation);
+        setShowEditNumberModal(false);
+        const frame = document.getElementById('quotation-preview-frame') as HTMLIFrameElement;
+        if (frame) frame.src = api.previewQuotationUrl(quotation._id, withSignature);
+      }
+    } catch (err: any) {
+      setNumberError(err.message || 'Failed to update quotation number.');
+    } finally {
+      setSavingNumber(false);
+    }
+  };
 
   useEffect(() => {
     if (id) loadQuotation();
@@ -265,6 +327,67 @@ export default function QuotationDetailPage() {
         </div>
       </div>
 
+      {/* Quotation Status Banner */}
+      <div className="bg-white dark:bg-[#161E2E] border border-gray-200 dark:border-[#233048] p-5 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+              {quotation.quotationNumber}
+            </h1>
+            {!isSoftDeleted && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNewQuotationNumber(quotation.quotationNumber);
+                  setShowEditNumberModal(true);
+                  setNumberError('');
+                  setNumberSuccess('');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-700 transition-all"
+                title="Edit / renumber this quotation"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit Number</span>
+              </button>
+            )}
+            {quotation.previousQuotationNumbers && quotation.previousQuotationNumbers.length > 0 && (
+              <span
+                className="text-[11px] text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-lg border border-gray-200 dark:border-gray-700"
+                title={`Former numbers: ${quotation.previousQuotationNumbers.join(', ')}`}
+              >
+                (Prev: {quotation.previousQuotationNumbers.join(', ')})
+              </span>
+            )}
+            <span
+              className={`px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                quotation.status === 'converted'
+                  ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 font-bold'
+                  : quotation.status === 'approved'
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : quotation.status === 'rejected'
+                  ? 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+              }`}
+            >
+              {quotation.status}
+            </span>
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Customer: <strong className="text-gray-800 dark:text-gray-200">{quotation.customer?.name}</strong></span>
+            {quotation.vehicleProjectName && <span>• Project: {quotation.vehicleProjectName}</span>}
+            {quotation.vehicleNumber && <span>• Vehicle: {quotation.vehicleNumber}</span>}
+            {quotation.validUntil && <span>• Valid Until: {quotation.validUntil}</span>}
+          </p>
+        </div>
+
+        <div className="text-left sm:text-right">
+          <div className="text-xs text-gray-400">Quotation Total Amount</div>
+          <div className="text-xl md:text-2xl font-bold text-[#F52B2B]">
+            ₹ {quotation.totalAmount?.toLocaleString('en-IN')}
+          </div>
+        </div>
+      </div>
+
       {/* Embedded Live PDF / HTML Preview Frame with Badging Controls */}
       <div className="bg-white dark:bg-[#161E2E] border border-gray-200 dark:border-[#233048] rounded-2xl shadow-sm overflow-hidden p-3 md:p-6 space-y-4">
         {/* Preview Control Header */}
@@ -362,6 +485,99 @@ export default function QuotationDetailPage() {
                 {deleting ? 'Moving to Trash...' : 'Move to Trash'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Quotation Number Modal */}
+      {showEditNumberModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setShowEditNumberModal(false)}
+          />
+          <div className="relative w-full max-w-md bg-white dark:bg-[#161E2E] border border-gray-200 dark:border-[#233048] rounded-2xl shadow-2xl overflow-hidden z-10 p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-red-100 dark:bg-red-950/60 text-[#F52B2B]">
+                  <Pencil className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Edit Quotation Number
+                  </h3>
+                  <p className="text-xs text-gray-500">Renumber or reuse skipped quotation number</p>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveQuotationNumber} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                  Current Quotation Number
+                </label>
+                <div className="px-3.5 py-2 text-sm bg-gray-100 dark:bg-gray-800/80 rounded-xl text-gray-700 dark:text-gray-300 font-mono font-bold">
+                  {quotation.quotationNumber}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                    New Quotation Number *
+                  </label>
+                  {numberChecking && (
+                    <span className="text-[10px] text-gray-400 animate-pulse">Checking availability...</span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={newQuotationNumber}
+                  onChange={(e) => setNewQuotationNumber(e.target.value)}
+                  placeholder="e.g. DQ/05/26-27"
+                  className={`w-full px-3.5 py-2.5 text-sm bg-gray-50 dark:bg-[#0E1522] border rounded-xl text-gray-900 dark:text-white focus:outline-none transition-all font-mono font-semibold ${
+                    numberError
+                      ? 'border-red-500 ring-2 ring-red-500/20'
+                      : numberSuccess
+                      ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                      : 'border-gray-200 dark:border-[#233048] focus:ring-2 focus:ring-[#F52B2B]/20 focus:border-[#F52B2B]'
+                  }`}
+                />
+                {numberError && (
+                  <p className="mt-1.5 text-xs text-red-500 font-medium flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>{numberError}</span>
+                  </p>
+                )}
+                {numberSuccess && (
+                  <p className="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>{numberSuccess}</span>
+                  </p>
+                )}
+                <p className="mt-1.5 text-[11px] text-gray-400">
+                  Note: Any number not currently in use by an active quotation can be assigned. Old numbers are archived in document audit history.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEditNumberModal(false)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 text-gray-700 dark:text-gray-300 transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingNumber || !!numberError || !newQuotationNumber.trim()}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#F52B2B] hover:bg-[#DC2626] disabled:opacity-50 text-white shadow-md shadow-[#F52B2B]/20 transition-all"
+                >
+                  {savingNumber ? 'Saving...' : 'Save Quotation Number'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

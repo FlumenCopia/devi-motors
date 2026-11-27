@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DEVI MOTORS — Client Data & Document Verification Portal</title>
+  <style>
+    :root {
+      --primary: #F52B2B;
+      --primary-dark: #DC2626;
+      --bg: #0F172A;
+      --card-bg: #1E293B;
+      --border: #334155;
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 30px 20px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header {
+      text-align: center;
+      padding-bottom: 25px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 30px;
+    }
+    h1 { font-size: 28px; font-weight: 800; }
+    h1 span { color: var(--primary); }
+    .subtitle { color: var(--text-muted); font-size: 14px; margin-top: 6px; }
+    .company-badge {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 6px 14px;
+      background: rgba(245, 43, 43, 0.12);
+      border: 1px solid rgba(245, 43, 43, 0.3);
+      color: #FCA5A5;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: #64748B;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      width: fit-content;
+    }
+    .badge-invoice { background: #065F46; color: #6EE7B7; }
+    .badge-quotation { background: #5B21B6; color: #DDD6FE; }
+    .badge-tax { background: #991B1B; color: #FECACA; }
+    .badge-thermal { background: #92400E; color: #FDE68A; }
+    .badge-report { background: #1E40AF; color: #BFDBFE; }
+    .card-title { font-size: 16px; font-weight: 700; color: #FFF; margin-bottom: 6px; }
+    .card-desc { font-size: 12px; color: var(--text-muted); margin-bottom: 16px; }
+    .data-points {
+      background: #0F172A;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 11px;
+      color: #CBD5E1;
+      margin-bottom: 16px;
+      list-style: none;
+    }
+    .data-points li { margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .data-points li:last-child { margin-bottom: 0; }
+    .actions { display: flex; gap: 8px; margin-top: auto; }
+    .btn {
+      flex: 1;
+      text-align: center;
+      text-decoration: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .btn-pdf {
+      background: var(--primary);
+      color: #FFF;
+    }
+    .btn-pdf:hover { background: var(--primary-dark); }
+    .btn-html {
+      background: #334155;
+      color: #E2E8F0;
+    }
+    .btn-html:hover { background: #475569; }
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>DEVI <span>MOTORS</span></h1>
+      <p class="subtitle">Complete Reports & Generated Documents Master Portal for Client Data Confirmation</p>
+      <div class="company-badge">
+        GSTIN: 32BAAPJ2054E1ZG • State Code: 32 (Kerala) • Default SAC: 998714
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- 1 -->
+      <div class="card">
+        <div>
+          <span class="badge badge-invoice">Report Type 1 • A4 Invoice</span>
+          <div class="card-title">Tax Invoice — Individual Vehicle Service</div>
+          <div class="card-desc">Standard GST Tax Invoice for retail automotive repair, denting, painting, and spare parts.</div>
+          <ul class="data-points">
+            <li><span>Bill No:</span><strong>DM/07/26-27</strong></li>
+            <li><span>Vehicle No:</span><strong>KL 01DD 6151</strong></li>
+            <li><span>Taxable Value:</span><strong>₹ 13,800.00</strong></li>
+            <li><span>GST (CGST 9% + SGST 9%):</span><strong>₹ 2,484.00</strong></li>
+            <li><span>Grand Total:</span><strong>₹ 16,284.00</strong></li>
+          </ul>
+        </div>
+        <div class="actions">
+          <a class="btn btn-pdf" href="./01_Tax_Invoice_A4_Vehicle_Service.pdf" target="_blank">Open PDF</a>
+          <a class="btn btn-html" href="./01_Tax_Invoice_A4_Vehicle_Service.html" target="_blank">View HTML</a>
+        </div>
+      </div>
+
+      <!-- 2 -->
+      <div class="card">
+        <div>
+          <span class="badge badge-invoice">Report Type 2 • A4 B2B Invoice</span>
+          <div class="card-title">Tax Invoice — Corporate Client with PO</div>
+          <div class="card-desc">B2B commercial invoice format featuring customer GSTIN, Purchase Order reference, and partial payment tracking.</div>
+          <ul class="data-points">
+            <li><span>Bill No:</span><strong>DM/06/26-27</strong></li>
+            <li><span>Customer GSTIN:</span><strong>32AAACK1234F1Z9</strong></li>
+            <li><span>PO Number:</span><strong>MPUR2627-000296</strong></li>
+            <li><span>Taxable Value:</span><strong>₹ 7,800.00</strong></li>
+            <li><span>Total Invoiced:</span><strong>₹ 9,204.00</strong></li>
+          </ul>
+        </div>
+        <div class="actions">
+          <a class="btn btn-pdf" href="./02_Tax_Invoice_A4_Corporate_PO.pdf" target="_blank">Open PDF</a>
+          <a class="btn btn-html" href="./02_Tax_Invoice_A4_Corporate_PO.html" target="_blank">View HTML</a>
+        </div>
+      </div>
+
+      <!-- 3 -->
+      <div class="card">
+        <div>
+          <span class="badge badge-thermal">Report Type 3 • 80mm POS Slip</span>
+          <div class="card-title">Workshop POS Thermal Cash Receipt</div>
+          <div class="card-desc">Compact 80mm receipt format for counter checkout, customer gate pass, and immediate payment receipts.</div>
+          <ul class="data-points">
+            <li><span>Receipt Width:</span><strong>80mm Thermal Paper</strong></li>
+            <li><span>Format:</span><strong>Compact POS Matrix</strong></li>
+            <li><span>Payment Details:</span><strong>UPI / GPay / Cash</strong></li>
+            <li><span>QR Code / Bank Details:</span><strong>Included</strong></li>
+          </ul>
+        </div>
+        <div class="actions">
+          <a class="btn btn-pdf" href="./03_Workshop_POS_Thermal_Receipt_80mm.pdf" target="_blank">Open PDF</a>
+          <a class="btn btn-html" href="./03_Workshop_POS_Thermal_Receipt_80mm.html" target="_blank">View HTML</a>
+        </div>
+      </div>
+
+      <!-- 4 -->
+      <div class="card">
+        <div>
+          <span class="badge badge-quotation">Report Type 4 • Proforma Estimate</span>
+          <div class="card-title">Proforma Quotation — Itemized Table</div>
+          <div class="card-desc">Standard line-item quote with Rate before Qty & GST, terms of validity (30 days), and bank details.</div>
+          <ul class="data-points">
+            <li><span>Quotation No:</span><strong>DQ/03/26-27</strong></li>
+            <li><span>Vehicle:</span><strong>KL 01 CB 4422</strong></li>
+            <li><span>Validity:</span><strong>30 Days</strong></li>
+            <li><span>Estimated Total:</span><strong>₹ 12,600.00</strong></li>
+          </ul>
+        </div>
+        <div class="actions">
+          <a class="btn btn-pdf" href="./04_Proforma_Quotation_Table_Style.pdf" target="_blank">Open PDF</a>
+          <a class="btn btn-html" href="./04_Proforma_Quotation_Table_Style.html" target="_blank">View HTML</a>
+        </div>
+      </div>
+
+      <!-- 5 -->
+      <div class="card">
+        <div>
+          <span class="badge badge-quotation">Report Type 5 • Luxury Proposal</span>
+          <div class="card-title">Service Proposal — Narrative Contract</div>
+          <div class="card-desc">Executive proposal matching Artech qo1.pdf style with custom narrative scope of work, warranty block, and closing note.</div>
+          <ul class="data-points">
+            <li><span>Quotation No:</span><strong>DQ/05/26-27</strong></li>
+            <li><span>Project:</span><strong>Lamborghini Urus Mirror Polish</strong></li>
+            <li><span>Warranty:</span><strong>2-Year Ceramic Guarantee</strong></li>
+            <li><span>Quotation Total:</span><strong>₹ 29,500.00</strong></li>
+          </ul>
+        </div>
+        <div class="actions">
+          <a class="btn btn-pdf" href="./05_Service_Proposal_Narrative_Style.pdf" target="_blank">Open PDF</a>
+          <a class="btn btn-html" href="./05_Service_Proposal_Narrative_Style.html" target="_blank">View HTML</a>
+        </div>
+      </div>
+
+      <!-- 6 -->
+      <div class="card">
+        <div>
+          <span class="badge badge-tax">Report Type 6 • Statutory Tax</span>
+          <div class="card-title">GST Tax Summary Report (GSTR-1 Ready)</div>
+          <div class="card-desc">Monthly and annual statutory tax summary detailing taxable turnover, CGST, SGST, IGST, and gross turnover.</div>
+          <ul class="data-points">
+            <li><span>Taxable Turnover:</span><strong>₹ 21,600.00</strong></li>
+            <li><span>CGST (9%):</span><strong>₹ 1,944.00</strong></li>
+            <li><span>SGST (9%):</span><strong>₹ 1,944.00</strong></li>
+            <li><span>Gross Revenue:</span><strong>₹ 25,488.00</strong></li>
+          </ul>
+        </div>
+        <div class="actions">
+          <a class="btn btn-pdf" href="./06_GST_Tax_Summary_Report_GSTR1.pdf" target="_blank">Open PDF</a>
+          <a class="btn btn-html" href="./06_GST_Tax_Summary_Report_GSTR1.html" target="_blank">View HTML</a>
+        </div>
+      </div>
+
+      <!-- 7 -->
+      <div class="card">
+        <div>
+          <span class="badge badge-report">Report Type 7 • Accounts Ledger</span>
+          <div class="card-title">Customer Sales Ledger & Receivables</div>
+          <div class="card-desc">Customer-wise sales ledger, payment collections, and outstanding receivables aging report.</div>
+          <ul class="data-points">
+            <li><span>Total Invoiced:</span><strong>₹ 25,488.00</strong></li>
+            <li><span>Collected (Paid):</span><strong>₹ 21,284.00 (83.5%)</strong></li>
+            <li><span>Receivables Due:</span><strong>₹ 4,204.00</strong></li>
+          </ul>
+        </div>
+        <div class="actions">
+          <a class="btn btn-pdf" href="./07_Customer_Sales_Ledger_Receivables.pdf" target="_blank">Open PDF</a>
+          <a class="btn btn-html" href="./07_Customer_Sales_Ledger_Receivables.html" target="_blank">View HTML</a>
+        </div>
+      </div>
+
+      <!-- 8 -->
+      <div class="card">
+        <div>
+          <span class="badge badge-report">Report Type 8 • Sales Pipeline</span>
+          <div class="card-title">Quotation Conversion & Performance</div>
+          <div class="card-desc">Workshop pipeline metrics tracking quotation volume, pipeline value, approved quotes, and conversion rate.</div>
+          <ul class="data-points">
+            <li><span>Quotes Issued:</span><strong>2 Quotes</strong></li>
+            <li><span>Pipeline Value:</span><strong>₹ 42,100.00</strong></li>
+            <li><span>Approved:</span><strong>1 Approved</strong></li>
+            <li><span>Conversion Rate:</span><strong>50.0%</strong></li>
+          </ul>
+        </div>
+        <div class="actions">
+          <a class="btn btn-pdf" href="./08_Quotation_Conversion_Performance_Report.pdf" target="_blank">Open PDF</a>
+          <a class="btn btn-html" href="./08_Quotation_Conversion_Performance_Report.html" target="_blank">View HTML</a>
+        </div>
+      </div>
+
+      <!-- 9 -->
+      <div class="card">
+        <div>
+          <span class="badge badge-report">Report Type 9 • Master Registry</span>
+          <div class="card-title">Customer & Vehicle Fleet Master Directory</div>
+          <div class="card-desc">Complete client master sheet with customer contact numbers, GSTIN, billing addresses, and registered vehicle plates.</div>
+          <ul class="data-points">
+            <li><span>Master Customer Profiles:</span><strong>Active & Complete</strong></li>
+            <li><span>Vehicle Linkage:</span><strong>Registered Plate Numbers</strong></li>
+            <li><span>State Code:</span><strong>32 (Kerala)</strong></li>
+          </ul>
+        </div>
+        <div class="actions">
+          <a class="btn btn-pdf" href="./09_Customer_Fleet_Master_Directory.pdf" target="_blank">Open PDF</a>
+          <a class="btn btn-html" href="./09_Customer_Fleet_Master_Directory.html" target="_blank">View HTML</a>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      DEVI MOTORS • Opp. Rajiv Gandhi Centre for Bio Technology, Jagathy, Thycaud P.O, Thiruvananthapuram - 695014<br>
+      Tel: 9447138617 | Email: devi.motors.tvm@gmail.com | GSTIN: 32BAAPJ2054E1ZG
+    </footer>
+  </div>
+</body>
+</html>

@@ -9,7 +9,8 @@ import {
   deleteInvoice,
   restoreInvoice,
   previewInvoiceHtml,
-  downloadInvoicePdf
+  downloadInvoicePdf,
+  checkInvoiceNumberAvailable
 } from '../controllers/invoiceController';
 import { authenticate } from '../middleware/auth';
 
@@ -23,6 +24,7 @@ router.get('/:id/pdf', downloadInvoicePdf);
 router.use(authenticate);
 
 router.get('/', listInvoices);
+router.get('/check-number', checkInvoiceNumberAvailable);
 router.post('/calculate', calculateInvoice);
 router.post('/', createInvoiceDraft);
 router.get('/:id', getInvoice);

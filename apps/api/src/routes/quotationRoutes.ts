@@ -9,7 +9,8 @@ import {
   restoreQuotation,
   convertQuotationToInvoice,
   previewQuotationHtml,
-  downloadQuotationPdf
+  downloadQuotationPdf,
+  checkQuotationNumberAvailable
 } from '../controllers/quotationController';
 import { authenticate } from '../middleware/auth';
 
@@ -23,6 +24,7 @@ router.get('/:id/pdf', downloadQuotationPdf);
 router.use(authenticate);
 
 router.get('/', listQuotations);
+router.get('/check-number', checkQuotationNumberAvailable);
 router.post('/', createQuotation);
 router.get('/:id', getQuotation);
 router.put('/:id', updateQuotation);

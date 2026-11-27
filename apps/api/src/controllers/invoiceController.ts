@@ -3,8 +3,10 @@ import { InvoiceModel } from '../models/Invoice';
 import { CustomerModel } from '../models/Customer';
 import { CompanySettingsModel } from '../models/CompanySettings';
 import { AuditLogModel } from '../models/AuditLog';
+import { PaymentModel } from '../models/Payment';
+import { QuotationModel } from '../models/Quotation';
 import { AuthRequest } from '../middleware/auth';
-import { getNextDocumentNumber, peekNextDocumentNumber } from '../services/counterService';
+import { getNextDocumentNumber, peekNextDocumentNumber, syncCounterIfHigher } from '../services/counterService';
 import { generateInvoiceHtml, renderPdfBuffer } from '../services/pdfService';
 import {
   calculateLineItem,
@@ -12,6 +14,47 @@ import {
   validateOrderInvoiceDates,
   getFinancialYear
 } from '../shared';
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export async function checkInvoiceNumberAvailable(req: Request, res: Response): Promise<void> {
+  try {
+    const { number, excludeId } = req.query;
+    if (!number || typeof number !== 'string' || !number.trim()) {
+      res.status(400).json({ success: false, message: 'Invoice number query parameter is required.' });
+      return;
+    }
+
+    const trimmed = number.trim();
+    const filter: any = {
+      invoiceNumber: { $regex: new RegExp(`^${escapeRegex(trimmed)}$`, 'i') },
+      'isdelete.status': { $ne: true }
+    };
+    if (excludeId && typeof excludeId === 'string' && excludeId.match(/^[0-9a-fA-F]{24}$/)) {
+      filter._id = { $ne: excludeId };
+    }
+
+    const existing = await InvoiceModel.findOne(filter);
+    if (existing) {
+      res.json({
+        success: true,
+        available: false,
+        message: `Invoice number "${trimmed}" is already in use by an active invoice.`
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      available: true,
+      message: `Invoice number "${trimmed}" is available.`
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+}
 
 export async function listInvoices(req: Request, res: Response): Promise<void> {
   try {
@@ -114,6 +157,7 @@ export async function calculateInvoice(req: Request, res: Response): Promise<voi
 export async function createInvoiceDraft(req: AuthRequest, res: Response): Promise<void> {
   try {
     const {
+      invoiceNumber: customInvoiceNumber,
       invoiceType,
       invoiceDate,
       orderDate,
@@ -155,12 +199,31 @@ export async function createInvoiceDraft(req: AuthRequest, res: Response): Promi
     const totals = calculateDocumentTotals(calculatedItems);
     const fy = getFinancialYear(invoiceDate || new Date());
 
-    // Generate a temporary draft number or peek next sequence
-    const nextNum = await peekNextDocumentNumber('invoice', invoiceDate);
-    let invoiceNumber = `DRAFT-${nextNum}`;
-    let draftSuffix = 1;
-    while (await InvoiceModel.exists({ invoiceNumber })) {
-      invoiceNumber = `DRAFT-${nextNum}-${draftSuffix++}`;
+    let invoiceNumber: string;
+
+    if (customInvoiceNumber && typeof customInvoiceNumber === 'string' && customInvoiceNumber.trim()) {
+      const candidateNumber = customInvoiceNumber.trim();
+      const activeExisting = await InvoiceModel.findOne({
+        invoiceNumber: { $regex: new RegExp(`^${escapeRegex(candidateNumber)}$`, 'i') },
+        'isdelete.status': { $ne: true }
+      });
+      if (activeExisting) {
+        res.status(400).json({
+          success: false,
+          message: `Invoice number "${candidateNumber}" is already in use by an active invoice.`
+        });
+        return;
+      }
+      invoiceNumber = candidateNumber;
+      await syncCounterIfHigher('invoice', invoiceNumber, invoiceDate);
+    } else {
+      // Generate a temporary draft number or peek next sequence
+      const nextNum = await peekNextDocumentNumber('invoice', invoiceDate);
+      invoiceNumber = `DRAFT-${nextNum}`;
+      let draftSuffix = 1;
+      while (await InvoiceModel.exists({ invoiceNumber })) {
+        invoiceNumber = `DRAFT-${nextNum}-${draftSuffix++}`;
+      }
     }
 
     const settings = await CompanySettingsModel.findOne();
@@ -228,11 +291,47 @@ export async function issueInvoice(req: AuthRequest, res: Response): Promise<voi
       }
     }
 
-    // Generate atomic next official invoice number (e.g. DM/08/26-27)
-    const { documentNumber, financialYear } = await getNextDocumentNumber(
-      'invoice',
-      invoice.invoiceDate
-    );
+    // Determine official invoice number
+    const { invoiceNumber: customInvoiceNumber } = req.body;
+    let documentNumber = '';
+    let financialYear = invoice.financialYear;
+
+    if (customInvoiceNumber && typeof customInvoiceNumber === 'string' && customInvoiceNumber.trim()) {
+      const candidateNumber = customInvoiceNumber.trim();
+      const activeExisting = await InvoiceModel.findOne({
+        invoiceNumber: { $regex: new RegExp(`^${escapeRegex(candidateNumber)}$`, 'i') },
+        _id: { $ne: invoice._id },
+        'isdelete.status': { $ne: true }
+      });
+      if (activeExisting) {
+        res.status(400).json({
+          success: false,
+          message: `Invoice number "${candidateNumber}" is already in use by an active invoice.`
+        });
+        return;
+      }
+      documentNumber = candidateNumber;
+      await syncCounterIfHigher('invoice', documentNumber, invoice.invoiceDate);
+    } else if (invoice.invoiceNumber && !invoice.invoiceNumber.startsWith('DRAFT-')) {
+      const activeExisting = await InvoiceModel.findOne({
+        invoiceNumber: { $regex: new RegExp(`^${escapeRegex(invoice.invoiceNumber)}$`, 'i') },
+        _id: { $ne: invoice._id },
+        'isdelete.status': { $ne: true }
+      });
+      if (activeExisting) {
+        res.status(400).json({
+          success: false,
+          message: `Invoice number "${invoice.invoiceNumber}" is already in use by an active invoice.`
+        });
+        return;
+      }
+      documentNumber = invoice.invoiceNumber;
+      await syncCounterIfHigher('invoice', documentNumber, invoice.invoiceDate);
+    } else {
+      const nextDoc = await getNextDocumentNumber('invoice', invoice.invoiceDate);
+      documentNumber = nextDoc.documentNumber;
+      financialYear = nextDoc.financialYear;
+    }
 
     // Recalculate and verify totals
     const isInterState = Boolean(invoice.customer.stateCode && invoice.customer.stateCode !== '32');
@@ -318,15 +417,8 @@ export async function updateInvoice(req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    if (invoice.status === 'issued') {
-      res.status(400).json({
-        success: false,
-        message: 'Issued invoices cannot be directly modified. Create a revision or draft.'
-      });
-      return;
-    }
-
     const {
+      invoiceNumber: newInvoiceNumber,
       invoiceType,
       invoiceDate,
       orderDate,
@@ -338,6 +430,63 @@ export async function updateInvoice(req: AuthRequest, res: Response): Promise<vo
       notes,
       paymentTerms
     } = req.body;
+
+    // Validate and update invoice number if provided
+    if (newInvoiceNumber && typeof newInvoiceNumber === 'string' && newInvoiceNumber.trim()) {
+      const trimmed = newInvoiceNumber.trim();
+      if (trimmed !== invoice.invoiceNumber) {
+        const activeExisting = await InvoiceModel.findOne({
+          invoiceNumber: { $regex: new RegExp(`^${escapeRegex(trimmed)}$`, 'i') },
+          _id: { $ne: invoice._id },
+          'isdelete.status': { $ne: true }
+        });
+        if (activeExisting) {
+          res.status(400).json({
+            success: false,
+            message: `Invoice number "${trimmed}" is already in use by an active invoice.`
+          });
+          return;
+        }
+
+        const oldNum = invoice.invoiceNumber;
+        invoice.invoiceNumber = trimmed;
+        if (!invoice.previousInvoiceNumbers) {
+          invoice.previousInvoiceNumbers = [];
+        }
+        if (oldNum && !invoice.previousInvoiceNumbers.includes(oldNum)) {
+          invoice.previousInvoiceNumbers.push(oldNum);
+        }
+        await syncCounterIfHigher('invoice', trimmed, invoice.invoiceDate);
+
+        // Keep payments and converted quotations synchronized
+        await PaymentModel.updateMany(
+          { invoiceId: invoice._id },
+          { $set: { invoiceNumber: trimmed } }
+        );
+        await QuotationModel.updateMany(
+          { convertedInvoiceId: invoice._id.toString() },
+          { $set: { convertedInvoiceNumber: trimmed } }
+        );
+
+        await AuditLogModel.create({
+          action: 'UPDATE_INVOICE_NUMBER',
+          resource: 'Invoice',
+          resourceId: invoice._id.toString(),
+          details: {
+            field: 'invoiceNumber',
+            oldValue: oldNum,
+            newValue: trimmed,
+            oldInvoiceNumber: oldNum,
+            newInvoiceNumber: trimmed,
+            previousInvoiceNumbers: invoice.previousInvoiceNumbers,
+            customerName: invoice.customer?.name,
+            timestamp: new Date(),
+            reason: 'Invoice number reallocated/edited'
+          },
+          performedBy: req.user?.name || 'Admin'
+        });
+      }
+    }
 
     if (orderDate && invoiceDate) {
       const dateCheck = validateOrderInvoiceDates(orderDate, invoiceDate);
@@ -365,6 +514,9 @@ export async function updateInvoice(req: AuthRequest, res: Response): Promise<vo
 
     const totals = calculateDocumentTotals(calculatedItems);
 
+    const prevTotal = invoice.totalAmount || 0;
+    const prevBalance = invoice.balanceDue || 0;
+
     if (invoiceType) invoice.invoiceType = invoiceType;
     if (invoiceDate) invoice.invoiceDate = invoiceDate;
     if (orderDate !== undefined) invoice.orderDate = orderDate;
@@ -385,6 +537,18 @@ export async function updateInvoice(req: AuthRequest, res: Response): Promise<vo
     if (paymentTerms !== undefined) invoice.paymentTerms = paymentTerms;
 
     await invoice.save();
+
+    // If an issued invoice had its totals updated, keep customer balances consistent
+    if (invoice.status === 'issued' && invoice.customer?.id) {
+      const diffTotal = invoice.totalAmount - prevTotal;
+      const diffBalance = invoice.balanceDue - prevBalance;
+      if (diffTotal !== 0 || diffBalance !== 0) {
+        await CustomerModel.findByIdAndUpdate(invoice.customer.id, {
+          $inc: { totalInvoiced: diffTotal, outstandingBalance: diffBalance }
+        });
+      }
+    }
+
     res.json({ success: true, invoice });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });
@@ -486,6 +650,20 @@ export async function restoreInvoice(req: AuthRequest, res: Response): Promise<v
     const invoice = await InvoiceModel.findById(id);
     if (!invoice) {
       res.status(404).json({ success: false, message: 'Invoice not found.' });
+      return;
+    }
+
+    // Verify that restoring won't create an active duplicate invoiceNumber
+    const activeExisting = await InvoiceModel.findOne({
+      invoiceNumber: { $regex: new RegExp(`^${escapeRegex(invoice.invoiceNumber)}$`, 'i') },
+      _id: { $ne: invoice._id },
+      'isdelete.status': { $ne: true }
+    });
+    if (activeExisting) {
+      res.status(400).json({
+        success: false,
+        message: `Cannot restore: Invoice number "${invoice.invoiceNumber}" is currently in use by an active invoice. Please renumber or edit the active invoice before restoring.`
+      });
       return;
     }
 

@@ -1,0 +1,119 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>GST Tax Summary Report (GSTR-1) - DEVI MOTORS</title>
+  <style>
+    body { font-family: 'Helvetica Neue', Arial, sans-serif; margin: 20px; color: #1f2937; }
+    .header { border-bottom: 2px solid #F52B2B; padding-bottom: 12px; margin-bottom: 20px; }
+    .brand { font-size: 24px; font-weight: bold; color: #111827; }
+    .brand span { color: #F52B2B; }
+    .meta { font-size: 12px; color: #6b7280; margin-top: 4px; }
+    .report-title { font-size: 18px; font-weight: bold; margin: 16px 0 8px 0; color: #111827; }
+    .summary-cards { display: flex; gap: 12px; margin-bottom: 24px; }
+    .card { flex: 1; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; }
+    .card-title { font-size: 10px; font-weight: bold; color: #6b7280; text-transform: uppercase; }
+    .card-val { font-size: 18px; font-weight: bold; color: #111827; margin-top: 4px; }
+    .card-val.red { color: #F52B2B; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    th { background: #f3f4f6; color: #374151; font-weight: bold; text-align: left; padding: 8px 10px; border: 1px solid #e5e7eb; }
+    td { padding: 8px 10px; border: 1px solid #e5e7eb; }
+    tr:nth-child(even) { background: #fafafa; }
+    .text-right { text-align: right; }
+    .total-row { font-weight: bold; background: #fee2e2 !important; }
+    .footer { margin-top: 30px; font-size: 11px; color: #9ca3af; text-align: center; border-top: 1px solid #e5e7eb; padding-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">DEVI <span>MOTORS</span></div>
+    <div class="meta">
+      T.C 17/2456-1, Opp. RGCB, Jagathy, Thycaud P.O, Thiruvananthapuram - 695014 | Phone: 9447138617<br>
+      GSTIN: <strong>32BAAPJ2054E1ZG</strong> | State: Kerala (32)
+    </div>
+  </div>
+
+  <div class="report-title">ANNUAL GST TAX SUMMARY (GSTR-1 REVENUE BREAKDOWN)</div>
+  <div class="meta" style="margin-bottom: 16px;">Financial Year: <strong>2026 - 2027</strong> | Generated on: 27/10/2026</div>
+
+  <div class="summary-cards">
+    <div class="card">
+      <div class="card-title">Taxable Turnover</div>
+      <div class="card-val">₹ 21,600.00</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Central Tax (CGST)</div>
+      <div class="card-val">₹ 1,944.00</div>
+    </div>
+    <div class="card">
+      <div class="card-title">State Tax (SGST)</div>
+      <div class="card-val">₹ 1,944.00</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Total GST Collected</div>
+      <div class="card-val red">₹ 3,888.00</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Gross Total Revenue</div>
+      <div class="card-val">₹ 25,488.00</div>
+    </div>
+  </div>
+
+  <h3>Tax Slabs & Invoice-wise GSTR-1 Register</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Invoice No</th>
+        <th>Date</th>
+        <th>Customer Name</th>
+        <th>GSTIN</th>
+        <th>SAC</th>
+        <th class="text-right">Taxable (₹)</th>
+        <th class="text-right">CGST 9% (₹)</th>
+        <th class="text-right">SGST 9% (₹)</th>
+        <th class="text-right">IGST (₹)</th>
+        <th class="text-right">Invoice Total (₹)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>DM/07/26-27</strong></td>
+        <td>15/10/2026</td>
+        <td>Arun Kumar (KL 01DD 6151)</td>
+        <td>Consumer (B2C)</td>
+        <td>998714</td>
+        <td class="text-right">13,800.00</td>
+        <td class="text-right">1,242.00</td>
+        <td class="text-right">1,242.00</td>
+        <td class="text-right">0.00</td>
+        <td class="text-right"><strong>16,284.00</strong></td>
+      </tr>
+      <tr>
+        <td><strong>DM/06/26-27</strong></td>
+        <td>09/07/2026</td>
+        <td>Kalyani Motors Pvt Ltd</td>
+        <td>32AAACK1234F1Z9</td>
+        <td>998714</td>
+        <td class="text-right">7,800.00</td>
+        <td class="text-right">702.00</td>
+        <td class="text-right">702.00</td>
+        <td class="text-right">0.00</td>
+        <td class="text-right"><strong>9,204.00</strong></td>
+      </tr>
+      <tr class="total-row">
+        <td colspan="5"><strong>TOTAL FOR FY 2026-2027</strong></td>
+        <td class="text-right"><strong>₹ 21,600.00</strong></td>
+        <td class="text-right"><strong>₹ 1,944.00</strong></td>
+        <td class="text-right"><strong>₹ 1,944.00</strong></td>
+        <td class="text-right"><strong>₹ 0.00</strong></td>
+        <td class="text-right"><strong>₹ 25,488.00</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="footer">
+    Certified by DEVI MOTORS GST Invoicing Engine • Confidential Business Record • Valid for Statutory Filing
+  </div>
+</body>
+</html>

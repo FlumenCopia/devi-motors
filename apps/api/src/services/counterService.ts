@@ -1,5 +1,7 @@
 import { CounterModel } from '../models/Counter';
 import { CompanySettingsModel } from '../models/CompanySettings';
+import { InvoiceModel } from '../models/Invoice';
+import { QuotationModel } from '../models/Quotation';
 import { getFinancialYear } from '../shared';
 
 // For FY 26-27, invoices 1 to 7 were already issued in physical records.
@@ -40,8 +42,29 @@ export async function getNextDocumentNumber(
     seq = adjusted?.sequence || baseSequence + 1;
   }
 
-  const seqPadded = String(seq).padStart(2, '0');
-  const documentNumber = `${prefix}/${seqPadded}/${fyCode}`;
+  let seqPadded = String(seq).padStart(2, '0');
+  let documentNumber = `${prefix}/${seqPadded}/${fyCode}`;
+
+  const model: any = type === 'invoice' ? InvoiceModel : QuotationModel;
+  const numberField = type === 'invoice' ? 'invoiceNumber' : 'quotationNumber';
+
+  // Ensure this generated number is not already taken by an active document.
+  // If it is, advance sequence until an unused one is found.
+  while (
+    await model.exists({
+      [numberField]: documentNumber,
+      'isdelete.status': { $ne: true }
+    })
+  ) {
+    const adjusted = await CounterModel.findOneAndUpdate(
+      { documentType: type, financialYear: fyCode },
+      { $inc: { sequence: 1 } },
+      { new: true, upsert: true }
+    );
+    seq = adjusted?.sequence || seq + 1;
+    seqPadded = String(seq).padStart(2, '0');
+    documentNumber = `${prefix}/${seqPadded}/${fyCode}`;
+  }
 
   return {
     documentNumber,
@@ -71,7 +94,50 @@ export async function peekNextDocumentNumber(
   });
 
   const currentSeq = counter ? counter.sequence : baseSequence;
-  const nextSeq = Math.max(baseSequence + 1, currentSeq + 1);
-  const seqPadded = String(nextSeq).padStart(2, '0');
-  return `${prefix}/${seqPadded}/${fyCode}`;
+  let nextSeq = Math.max(baseSequence + 1, currentSeq + 1);
+  let seqPadded = String(nextSeq).padStart(2, '0');
+  let candidate = `${prefix}/${seqPadded}/${fyCode}`;
+
+  const model: any = type === 'invoice' ? InvoiceModel : QuotationModel;
+  const numberField = type === 'invoice' ? 'invoiceNumber' : 'quotationNumber';
+
+  while (
+    await model.exists({
+      [numberField]: candidate,
+      'isdelete.status': { $ne: true }
+    })
+  ) {
+    nextSeq++;
+    seqPadded = String(nextSeq).padStart(2, '0');
+    candidate = `${prefix}/${seqPadded}/${fyCode}`;
+  }
+
+  return candidate;
+}
+
+export async function syncCounterIfHigher(
+  type: 'invoice' | 'quotation',
+  documentNumber: string,
+  dateInput?: string | Date
+): Promise<void> {
+  try {
+    const fy = getFinancialYear(dateInput || new Date());
+    const fyCode = fy.code;
+    const parts = documentNumber.split('/');
+    if (parts.length >= 2) {
+      const seqCandidate = parseInt(parts[1], 10);
+      if (!isNaN(seqCandidate) && seqCandidate > 0) {
+        const counter = await CounterModel.findOne({ documentType: type, financialYear: fyCode });
+        if (!counter || counter.sequence < seqCandidate) {
+          await CounterModel.findOneAndUpdate(
+            { documentType: type, financialYear: fyCode },
+            { $set: { sequence: seqCandidate } },
+            { upsert: true }
+          );
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[CounterSync] Warning syncing counter:', err);
+  }
 }

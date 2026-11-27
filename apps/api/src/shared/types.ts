@@ -103,6 +103,7 @@ export interface Invoice {
   bankDetails: BankDetails;
   notes?: string;
   paymentTerms?: string;
+  previousInvoiceNumbers?: string[];
   isdelete?: SoftDelete;
   issuedAt?: string;
   issuedBy?: string;
@@ -154,6 +155,7 @@ export interface Quotation {
   status: QuotationStatus;
   convertedInvoiceId?: string;
   convertedInvoiceNumber?: string;
+  previousQuotationNumbers?: string[];
   isdelete?: SoftDelete;
   createdAt?: string;
   updatedAt?: string;

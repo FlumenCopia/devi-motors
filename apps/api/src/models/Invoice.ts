@@ -34,6 +34,7 @@ export interface IInvoice extends Document {
   bankDetails: BankDetails;
   notes?: string;
   paymentTerms?: string;
+  previousInvoiceNumbers?: string[];
   isdelete?: {
     status: boolean;
     datetime?: Date | null;
@@ -79,7 +80,6 @@ const InvoiceSchema = new Schema<IInvoice>(
     invoiceNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       index: true
     },
@@ -132,6 +132,7 @@ const InvoiceSchema = new Schema<IInvoice>(
     },
     notes: { type: String },
     paymentTerms: { type: String, default: 'Immediate upon invoice submission' },
+    previousInvoiceNumbers: [{ type: String, trim: true }],
     isdelete: {
       status: { type: Boolean, default: false, index: true },
       datetime: { type: Date, default: null }
@@ -140,6 +141,14 @@ const InvoiceSchema = new Schema<IInvoice>(
     issuedBy: { type: String }
   },
   { timestamps: true }
+);
+
+InvoiceSchema.index(
+  { invoiceNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { 'isdelete.status': { $ne: true } }
+  }
 );
 
 InvoiceSchema.index({

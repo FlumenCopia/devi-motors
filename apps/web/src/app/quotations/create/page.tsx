@@ -49,6 +49,11 @@ export default function CreateQuotationPage() {
   const editId = searchParams.get('editId') || searchParams.get('id');
 
   const [existingQuotationNumber, setExistingQuotationNumber] = useState('');
+  const [customQuotationNumber, setCustomQuotationNumber] = useState('');
+  const [numberChecking, setNumberChecking] = useState(false);
+  const [numberError, setNumberError] = useState('');
+  const [numberSuccess, setNumberSuccess] = useState('');
+
   const [quotationType, setQuotationType] = useState<'proposal_style' | 'invoice_style'>('proposal_style');
   const [customers, setCustomers] = useState<any[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
@@ -118,6 +123,33 @@ export default function CreateQuotationPage() {
     }
   }, [editId]);
 
+  useEffect(() => {
+    if (!customQuotationNumber || !customQuotationNumber.trim()) {
+      setNumberError('');
+      setNumberSuccess('');
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setNumberChecking(true);
+      try {
+        const res = await api.checkQuotationNumber(customQuotationNumber.trim(), editId || undefined);
+        if (res.available) {
+          setNumberError('');
+          setNumberSuccess(res.message || 'Number is available');
+        } else {
+          setNumberSuccess('');
+          setNumberError(res.message || 'Already in use by an active quotation');
+        }
+      } catch (e: any) {
+        setNumberError(e.message || 'Failed to check number');
+        setNumberSuccess('');
+      } finally {
+        setNumberChecking(false);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [customQuotationNumber, editId]);
+
   const loadExistingQuotation = async (id: string) => {
     setLoading(true);
     try {
@@ -125,6 +157,7 @@ export default function CreateQuotationPage() {
       if (res.success && res.quotation) {
         const q = res.quotation;
         setExistingQuotationNumber(q.quotationNumber);
+        setCustomQuotationNumber(q.quotationNumber);
         setQuotationType(q.quotationType || 'proposal_style');
         setSelectedCustomer(q.customer);
         if (q.vehicleProjectName) setVehicleProjectName(q.vehicleProjectName);
@@ -280,6 +313,11 @@ export default function CreateQuotationPage() {
     e.preventDefault();
     setError('');
 
+    if (numberError) {
+      setError(numberError);
+      return;
+    }
+
     if (!selectedCustomer) {
       setError('Please select or add a customer.');
       return;
@@ -303,6 +341,10 @@ export default function CreateQuotationPage() {
         },
         vehicleNumber: vehicleNumber || undefined
       };
+
+      if (customQuotationNumber.trim()) {
+        payload.quotationNumber = customQuotationNumber.trim();
+      }
 
       if (quotationType === 'proposal_style') {
         const chosenHsn = isProposalCustomHsn ? proposalCustomHsn : proposalHsn;
@@ -438,7 +480,44 @@ export default function CreateQuotationPage() {
             }}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+            {/* Editable Quotation Number */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                  Quotation Number {editId ? '*' : '(Editable)'}
+                </label>
+                {numberChecking && (
+                  <span className="text-[10px] text-gray-400 animate-pulse">Checking...</span>
+                )}
+              </div>
+              <input
+                type="text"
+                value={customQuotationNumber}
+                onChange={(e) => setCustomQuotationNumber(e.target.value)}
+                placeholder="e.g. DQ/05/26-27 (Auto if empty)"
+                className={`w-full px-3.5 py-2 text-sm bg-gray-50 dark:bg-[#0E1522] border rounded-xl text-gray-900 dark:text-white focus:outline-none transition-all ${
+                  numberError
+                    ? 'border-red-500 ring-2 ring-red-500/20'
+                    : numberSuccess
+                    ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                    : 'border-gray-200 dark:border-[#233048] focus:ring-2 focus:ring-[#F52B2B]/20 focus:border-[#F52B2B]'
+                }`}
+              />
+              {numberError && (
+                <p className="mt-1 text-[11px] text-red-500 font-medium flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                  <span>{numberError}</span>
+                </p>
+              )}
+              {numberSuccess && (
+                <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3 flex-shrink-0" />
+                  <span>{numberSuccess}</span>
+                </p>
+              )}
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
                 Quotation Date *

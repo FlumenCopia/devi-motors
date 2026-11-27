@@ -33,6 +33,7 @@ export interface IQuotation extends Document {
   status: QuotationStatus;
   convertedInvoiceId?: string;
   convertedInvoiceNumber?: string;
+  previousQuotationNumbers?: string[];
   isdelete?: {
     status: boolean;
     datetime?: Date | null;
@@ -52,7 +53,6 @@ const QuotationSchema = new Schema<IQuotation>(
     quotationNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       index: true
     },
@@ -116,12 +116,21 @@ const QuotationSchema = new Schema<IQuotation>(
     },
     convertedInvoiceId: { type: String },
     convertedInvoiceNumber: { type: String },
+    previousQuotationNumbers: [{ type: String, trim: true }],
     isdelete: {
       status: { type: Boolean, default: false, index: true },
       datetime: { type: Date, default: null }
     }
   },
   { timestamps: true }
+);
+
+QuotationSchema.index(
+  { quotationNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { 'isdelete.status': { $ne: true } }
+  }
 );
 
 QuotationSchema.index({

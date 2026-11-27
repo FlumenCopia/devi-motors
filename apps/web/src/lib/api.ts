@@ -127,6 +127,11 @@ export const api = {
     const q = new URLSearchParams(params || {});
     return apiRequest(`/invoices?${q.toString()}`);
   },
+  checkInvoiceNumber: (number: string, excludeId?: string) => {
+    const q = new URLSearchParams({ number });
+    if (excludeId) q.append('excludeId', excludeId);
+    return apiRequest(`/invoices/check-number?${q.toString()}`);
+  },
   getInvoice: (id: string) => apiRequest(`/invoices/${id}`),
   calculateInvoice: (data: { lineItems: any[]; customerStateCode?: string }) =>
     apiRequest('/invoices/calculate', { method: 'POST', body: JSON.stringify(data) }),
@@ -151,6 +156,11 @@ export const api = {
   listQuotations: (params?: any) => {
     const q = new URLSearchParams(params || {});
     return apiRequest(`/quotations?${q.toString()}`);
+  },
+  checkQuotationNumber: (number: string, excludeId?: string) => {
+    const q = new URLSearchParams({ number });
+    if (excludeId) q.append('excludeId', excludeId);
+    return apiRequest(`/quotations/check-number?${q.toString()}`);
   },
   getQuotation: (id: string) => apiRequest(`/quotations/${id}`),
   createQuotation: (data: any) =>

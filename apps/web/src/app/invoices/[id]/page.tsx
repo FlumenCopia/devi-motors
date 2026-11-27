@@ -35,6 +35,67 @@ export default function InvoiceDetailPage() {
 
   const [withSignature, setWithSignature] = useState(false);
 
+  // Edit Invoice Number Quick Modal
+  const [showEditNumberModal, setShowEditNumberModal] = useState(false);
+  const [newInvoiceNumber, setNewInvoiceNumber] = useState('');
+  const [savingNumber, setSavingNumber] = useState(false);
+  const [numberChecking, setNumberChecking] = useState(false);
+  const [numberError, setNumberError] = useState('');
+  const [numberSuccess, setNumberSuccess] = useState('');
+
+  useEffect(() => {
+    if (!showEditNumberModal || !newInvoiceNumber || !newInvoiceNumber.trim()) {
+      setNumberError('');
+      setNumberSuccess('');
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setNumberChecking(true);
+      try {
+        const res = await api.checkInvoiceNumber(newInvoiceNumber.trim(), invoice?._id);
+        if (res.available) {
+          setNumberError('');
+          setNumberSuccess(res.message || 'Number is available');
+        } else {
+          setNumberSuccess('');
+          setNumberError(res.message || 'Already in use by an active invoice');
+        }
+      } catch (e: any) {
+        setNumberError(e.message || 'Failed to check number');
+        setNumberSuccess('');
+      } finally {
+        setNumberChecking(false);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [newInvoiceNumber, showEditNumberModal, invoice?._id]);
+
+  const handleSaveInvoiceNumber = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newInvoiceNumber.trim()) {
+      setNumberError('Invoice number cannot be blank.');
+      return;
+    }
+    if (numberError) return;
+
+    setSavingNumber(true);
+    try {
+      const res = await api.updateInvoice(invoice._id, {
+        invoiceNumber: newInvoiceNumber.trim()
+      });
+      if (res.success && res.invoice) {
+        setInvoice(res.invoice);
+        setShowEditNumberModal(false);
+        const frame = document.getElementById('invoice-preview-frame') as HTMLIFrameElement;
+        if (frame) frame.src = api.previewInvoiceUrl(invoice._id, withSignature);
+      }
+    } catch (err: any) {
+      setNumberError(err.message || 'Failed to update invoice number.');
+    } finally {
+      setSavingNumber(false);
+    }
+  };
+
   useEffect(() => {
     if (id) loadInvoice();
   }, [id]);
@@ -252,10 +313,34 @@ export default function InvoiceDetailPage() {
       {/* Invoice Status Banner */}
       <div className="bg-white dark:bg-[#161E2E] border border-gray-200 dark:border-[#233048] p-5 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">
               {invoice.invoiceNumber}
             </h1>
+            {!isSoftDeleted && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNewInvoiceNumber(invoice.invoiceNumber);
+                  setShowEditNumberModal(true);
+                  setNumberError('');
+                  setNumberSuccess('');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-700 transition-all"
+                title="Edit / renumber this invoice"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit Number</span>
+              </button>
+            )}
+            {invoice.previousInvoiceNumbers && invoice.previousInvoiceNumbers.length > 0 && (
+              <span
+                className="text-[11px] text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-lg border border-gray-200 dark:border-gray-700"
+                title={`Former numbers: ${invoice.previousInvoiceNumbers.join(', ')}`}
+              >
+                (Prev: {invoice.previousInvoiceNumbers.join(', ')})
+              </span>
+            )}
             <span
               className={`px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                 invoice.status === 'issued'
@@ -406,6 +491,99 @@ export default function InvoiceDetailPage() {
                 {deleting ? 'Moving to Trash...' : 'Move to Trash'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Invoice Number Modal */}
+      {showEditNumberModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setShowEditNumberModal(false)}
+          />
+          <div className="relative w-full max-w-md bg-white dark:bg-[#161E2E] border border-gray-200 dark:border-[#233048] rounded-2xl shadow-2xl overflow-hidden z-10 p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-red-100 dark:bg-red-950/60 text-[#F52B2B]">
+                  <Pencil className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Edit Invoice Number
+                  </h3>
+                  <p className="text-xs text-gray-500">Renumber or reuse skipped invoice number</p>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveInvoiceNumber} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                  Current Invoice Number
+                </label>
+                <div className="px-3.5 py-2 text-sm bg-gray-100 dark:bg-gray-800/80 rounded-xl text-gray-700 dark:text-gray-300 font-mono font-bold">
+                  {invoice.invoiceNumber}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                    New Invoice Number *
+                  </label>
+                  {numberChecking && (
+                    <span className="text-[10px] text-gray-400 animate-pulse">Checking availability...</span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={newInvoiceNumber}
+                  onChange={(e) => setNewInvoiceNumber(e.target.value)}
+                  placeholder="e.g. DM/08/26-27"
+                  className={`w-full px-3.5 py-2.5 text-sm bg-gray-50 dark:bg-[#0E1522] border rounded-xl text-gray-900 dark:text-white focus:outline-none transition-all font-mono font-semibold ${
+                    numberError
+                      ? 'border-red-500 ring-2 ring-red-500/20'
+                      : numberSuccess
+                      ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                      : 'border-gray-200 dark:border-[#233048] focus:ring-2 focus:ring-[#F52B2B]/20 focus:border-[#F52B2B]'
+                  }`}
+                />
+                {numberError && (
+                  <p className="mt-1.5 text-xs text-red-500 font-medium flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>{numberError}</span>
+                  </p>
+                )}
+                {numberSuccess && (
+                  <p className="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>{numberSuccess}</span>
+                  </p>
+                )}
+                <p className="mt-1.5 text-[11px] text-gray-400">
+                  Note: Any number not currently in use by an active invoice can be assigned. Old numbers are archived in document audit history.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEditNumberModal(false)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 text-gray-700 dark:text-gray-300 transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingNumber || !!numberError || !newInvoiceNumber.trim()}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#F52B2B] hover:bg-[#DC2626] disabled:opacity-50 text-white shadow-md shadow-[#F52B2B]/20 transition-all"
+                >
+                  {savingNumber ? 'Saving...' : 'Save Invoice Number'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
