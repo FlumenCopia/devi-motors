@@ -18,7 +18,10 @@ import {
   Percent,
   Sparkles,
   HelpCircle,
-  X
+  X,
+  PenTool,
+  Ban,
+  Stamp
 } from 'lucide-react';
 import { api, getApiBaseUrl } from '../../../lib/api';
 import {
@@ -26,7 +29,8 @@ import {
   AUTOMOTIVE_HSN_CODES,
   STANDARD_GST_RATES,
   calculateLineItem,
-  calculateDocumentTotals
+  calculateDocumentTotals,
+  SignatoryMode
 } from '@/shared';
 import { SmartCustomerSelector } from '../../../components/SmartCustomerSelector';
 
@@ -108,6 +112,7 @@ export default function CreateInvoicePage() {
 
   const [notes, setNotes] = useState('');
   const [paymentTerms, setPaymentTerms] = useState('');
+  const [signatoryMode, setSignatoryMode] = useState<SignatoryMode>('badge');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -179,6 +184,7 @@ export default function CreateInvoicePage() {
         }
         if (inv.notes) setNotes(inv.notes);
         if (inv.paymentTerms) setPaymentTerms(inv.paymentTerms);
+        if (inv.signatoryMode) setSignatoryMode(inv.signatoryMode);
       }
     } catch (err: any) {
       setError(err.message || 'Failed to load invoice for editing.');
@@ -419,7 +425,8 @@ export default function CreateInvoicePage() {
         hsnCode: finalHsn,
         lineItems,
         notes,
-        paymentTerms
+        paymentTerms,
+        signatoryMode
       };
 
       if (customInvoiceNumber.trim()) {
@@ -1132,7 +1139,72 @@ export default function CreateInvoicePage() {
         </div>
       </div>
 
-      {/* 6. Action Buttons (Draft / Issue / Update) */}
+      {/* 6. Seal & Signature Option (PDF) */}
+      <div className="bg-white dark:bg-[#161E2E] border border-gray-200 dark:border-[#233048] p-5 md:p-6 rounded-2xl shadow-sm space-y-3">
+        <div>
+          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+            Seal &amp; Authorized Signatory (PDF / Print)
+          </label>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+            Choose whether to include the digital stamp seal and signature on this invoice.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button
+            type="button"
+            onClick={() => setSignatoryMode('none')}
+            className={`py-2.5 px-4 text-xs font-bold rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${
+              signatoryMode === 'none'
+                ? 'bg-[#F52B2B] text-white border-[#F52B2B] shadow-sm'
+                : 'bg-gray-50 dark:bg-[#0E1522] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-[#233048] hover:border-[#F52B2B]/50'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Ban className="w-4 h-4" />
+              No Seal &amp; Sign
+            </span>
+            <span className={`text-[10px] font-medium ${signatoryMode === 'none' ? 'text-white/85' : 'text-gray-400'}`}>
+              Blank space for manual sign
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSignatoryMode('badge')}
+            className={`py-2.5 px-4 text-xs font-bold rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${
+              signatoryMode === 'badge'
+                ? 'bg-[#F52B2B] text-white border-[#F52B2B] shadow-sm'
+                : 'bg-gray-50 dark:bg-[#0E1522] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-[#233048] hover:border-[#F52B2B]/50'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Stamp className="w-4 h-4" />
+              Badge Only (Default)
+            </span>
+            <span className={`text-[10px] font-medium ${signatoryMode === 'badge' ? 'text-white/85' : 'text-gray-400'}`}>
+              Digital rubber stamp seal
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSignatoryMode('signature')}
+            className={`py-2.5 px-4 text-xs font-bold rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${
+              signatoryMode === 'signature'
+                ? 'bg-[#F52B2B] text-white border-[#F52B2B] shadow-sm'
+                : 'bg-gray-50 dark:bg-[#0E1522] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-[#233048] hover:border-[#F52B2B]/50'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <PenTool className="w-4 h-4" />
+              With Signature
+            </span>
+            <span className={`text-[10px] font-medium ${signatoryMode === 'signature' ? 'text-white/85' : 'text-gray-400'}`}>
+              Seal + handwritten signature
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* 7. Action Buttons (Draft / Issue / Update) */}
       <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-4">
         <button
           type="button"

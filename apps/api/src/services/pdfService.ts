@@ -44,6 +44,7 @@ const signatureB64 =
   getBase64Image(resolveAsset('signature.jpg'));
 
 export interface PdfRenderOptions {
+  withStamp?: boolean;
   withSignature?: boolean;
   autoPrint?: boolean;
 }
@@ -53,6 +54,7 @@ export function generateInvoiceHtml(
   settings: ICompanySettings,
   options?: PdfRenderOptions
 ): string {
+  const withStamp = options?.withStamp !== false;
   const withSignature = options?.withSignature === true;
   const autoPrint = options?.autoPrint === true;
   const isInterState = Boolean(invoice.customer?.stateCode && invoice.customer.stateCode !== '32');
@@ -573,7 +575,7 @@ export function generateInvoiceHtml(
       <td class="sign-box">
         <div class="for-company">For Devi Motors</div>
         <div class="signature-area">
-          ${stampSrc ? `<img src="${stampSrc}" class="stamp-badge" alt="Digital Stamp Badge">` : ''}
+          ${withStamp && stampSrc ? `<img src="${stampSrc}" class="stamp-badge" alt="Digital Stamp Badge">` : ''}
           ${withSignature && signatureSrc ? `<img src="${signatureSrc}" class="sig-overlay" alt="Authorized Signature">` : ''}
         </div>
         <div class="auth-title">Authorized Signatory</div>

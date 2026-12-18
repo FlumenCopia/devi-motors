@@ -19,6 +19,7 @@ import {
 import { api } from '../../../lib/api';
 import { WhatsAppIcon, getInvoiceWhatsAppUrl } from '../../../lib/whatsapp';
 import { printDocument } from '../../../lib/print';
+import { SignatoryMode } from '@/shared';
 
 export default function InvoiceDetailPage() {
   const params = useParams();
@@ -33,7 +34,7 @@ export default function InvoiceDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
-  const [withSignature, setWithSignature] = useState(false);
+  const [signatoryMode, setSignatoryMode] = useState<SignatoryMode>('badge');
 
   // Edit Invoice Number Quick Modal
   const [showEditNumberModal, setShowEditNumberModal] = useState(false);
@@ -87,7 +88,7 @@ export default function InvoiceDetailPage() {
         setInvoice(res.invoice);
         setShowEditNumberModal(false);
         const frame = document.getElementById('invoice-preview-frame') as HTMLIFrameElement;
-        if (frame) frame.src = api.previewInvoiceUrl(invoice._id, withSignature);
+        if (frame) frame.src = api.previewInvoiceUrl(invoice._id, signatoryMode);
       }
     } catch (err: any) {
       setNumberError(err.message || 'Failed to update invoice number.');
@@ -106,6 +107,7 @@ export default function InvoiceDetailPage() {
       const res = await api.getInvoice(id);
       if (res.success) {
         setInvoice(res.invoice);
+        setSignatoryMode(res.invoice?.signatoryMode || 'badge');
       }
     } catch (err: any) {
       setError(err.message || 'Failed to load invoice.');
@@ -121,6 +123,7 @@ export default function InvoiceDetailPage() {
       const res = await api.issueInvoice(invoice._id);
       if (res.success) {
         setInvoice(res.invoice);
+        setSignatoryMode(res.invoice?.signatoryMode || 'badge');
       }
     } catch (err: any) {
       alert(err.message || 'Failed to issue invoice.');
@@ -178,9 +181,7 @@ export default function InvoiceDetailPage() {
   }
 
   const isSoftDeleted = invoice.isdelete?.status === true;
-  const defaultDownloadUrl = api.downloadInvoiceUrl(invoice._id, false);
-  const signatureDownloadUrl = api.downloadInvoiceUrl(invoice._id, true);
-  const currentPreviewUrl = api.previewInvoiceUrl(invoice._id, withSignature);
+  const currentPreviewUrl = api.previewInvoiceUrl(invoice._id, signatoryMode);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
@@ -264,33 +265,44 @@ export default function InvoiceDetailPage() {
             <span>Send WhatsApp</span>
           </a>
 
-          {/* Primary Action: Default PDF (Badge Only) */}
+          {/* Primary Action: Download PDF using current badging mode */}
           <button
             type="button"
-            onClick={() => {
-              if (withSignature) {
-                setWithSignature(false);
-                setTimeout(() => printDocument(api.previewInvoiceUrl(invoice._id, false)), 150);
-              } else {
-                printDocument(api.previewInvoiceUrl(invoice._id, false));
-              }
-            }}
+            onClick={() => printDocument(api.previewInvoiceUrl(invoice._id, signatoryMode))}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 dark:bg-gray-800 hover:bg-black text-white text-xs font-semibold rounded-xl shadow-sm transition-all"
-            title="Download / Print PDF with authentic transparent digital badge seal (Default)"
+            title="Download / Print PDF using the selected seal & signature mode"
           >
             <Download className="w-4 h-4" />
             <span>Download PDF</span>
+          </button>
+
+          {/* Dedicated Action: Download without Seal & Signature */}
+          <button
+            type="button"
+            onClick={() => {
+              if (signatoryMode !== 'none') {
+                setSignatoryMode('none');
+                setTimeout(() => printDocument(api.previewInvoiceUrl(invoice._id, 'none')), 150);
+              } else {
+                printDocument(api.previewInvoiceUrl(invoice._id, 'none'));
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#161E2E] border border-gray-200 dark:border-[#233048] hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-semibold rounded-xl shadow-sm transition-all"
+            title="Download / Print PDF without digital seal and signature (blank space for manual signing)"
+          >
+            <Download className="w-4 h-4 text-gray-500" />
+            <span>No Seal &amp; Sign</span>
           </button>
 
           {/* Dedicated Action: Download with Signature */}
           <button
             type="button"
             onClick={() => {
-              if (!withSignature) {
-                setWithSignature(true);
-                setTimeout(() => printDocument(api.previewInvoiceUrl(invoice._id, true)), 150);
+              if (signatoryMode !== 'signature') {
+                setSignatoryMode('signature');
+                setTimeout(() => printDocument(api.previewInvoiceUrl(invoice._id, 'signature')), 150);
               } else {
-                printDocument(api.previewInvoiceUrl(invoice._id, true));
+                printDocument(api.previewInvoiceUrl(invoice._id, 'signature'));
               }
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#161E2E] border border-gray-200 dark:border-[#233048] hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-semibold rounded-xl shadow-sm transition-all"
@@ -301,7 +313,7 @@ export default function InvoiceDetailPage() {
           </button>
 
           <button
-            onClick={() => printDocument(api.previewInvoiceUrl(invoice._id, withSignature))}
+            onClick={() => printDocument(api.previewInvoiceUrl(invoice._id, signatoryMode))}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-[#161E2E] border border-gray-200 dark:border-[#233048] text-gray-700 dark:text-gray-300 hover:bg-gray-50 text-xs font-semibold rounded-xl shadow-sm transition-all"
           >
             <Printer className="w-4 h-4" />
@@ -404,31 +416,46 @@ export default function InvoiceDetailPage() {
               Live Document Preview
             </span>
             <span className="text-[11px] text-gray-400 hidden sm:inline">
-              (Transparent digital seal active)
+              {signatoryMode === 'none'
+                ? '(Blank space — no digital seal/signature)'
+                : signatoryMode === 'signature'
+                ? '(Digital seal + signature active)'
+                : '(Transparent digital seal active)'}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-500 dark:text-gray-400 font-medium mr-1">
               Badging Mode:
             </span>
             <div className="inline-flex bg-gray-100 dark:bg-[#0E1522] p-1 rounded-xl border border-gray-200 dark:border-[#233048]">
               <button
                 type="button"
-                onClick={() => setWithSignature(false)}
+                onClick={() => setSignatoryMode('none')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  !withSignature
+                  signatoryMode === 'none'
                     ? 'bg-white dark:bg-[#161E2E] text-gray-900 dark:text-white shadow-sm'
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
                 }`}
               >
-                Badge Only (Default)
+                No Seal &amp; Sign
               </button>
               <button
                 type="button"
-                onClick={() => setWithSignature(true)}
+                onClick={() => setSignatoryMode('badge')}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  withSignature
+                  signatoryMode === 'badge'
+                    ? 'bg-white dark:bg-[#161E2E] text-gray-900 dark:text-white shadow-sm'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
+                }`}
+              >
+                Badge Only
+              </button>
+              <button
+                type="button"
+                onClick={() => setSignatoryMode('signature')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                  signatoryMode === 'signature'
                     ? 'bg-white dark:bg-[#161E2E] text-blue-600 dark:text-blue-400 shadow-sm'
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
                 }`}

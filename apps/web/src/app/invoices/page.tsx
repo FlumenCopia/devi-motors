@@ -16,6 +16,7 @@ import {
   AlertCircle,
   X,
   PenTool,
+  Ban,
   Pencil,
   Trash2,
   RotateCcw
@@ -414,15 +415,29 @@ export default function InvoicesPage() {
                           </Link>
                           <button
                             type="button"
-                            onClick={() => printDocument(api.previewInvoiceUrl(inv._id, false))}
-                            title="Download / Print PDF (Badge Only - Default)"
+                            onClick={() => printDocument(api.previewInvoiceUrl(inv._id, inv.signatoryMode || 'badge'))}
+                            title={`Download / Print PDF (Saved mode: ${
+                              inv.signatoryMode === 'none'
+                                ? 'No Seal & Sign'
+                                : inv.signatoryMode === 'signature'
+                                ? 'With Signature'
+                                : 'Badge Only'
+                            })`}
                             className="inline-block p-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                           >
                             <Download className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => printDocument(api.previewInvoiceUrl(inv._id, true))}
+                            onClick={() => printDocument(api.previewInvoiceUrl(inv._id, 'none'))}
+                            title="Download / Print PDF without Seal & Signature"
+                            className="inline-block p-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                          >
+                            <Ban className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => printDocument(api.previewInvoiceUrl(inv._id, 'signature'))}
                             title="Download / Print PDF with Signature"
                             className="inline-block p-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                           >
@@ -459,7 +474,7 @@ export default function InvoicesPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => printDocument(api.previewInvoiceUrl(inv._id, false))}
+                            onClick={() => printDocument(api.previewInvoiceUrl(inv._id, inv.signatoryMode || 'badge'))}
                             title="Download / Print PDF"
                             className="inline-block p-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 transition-colors"
                           >

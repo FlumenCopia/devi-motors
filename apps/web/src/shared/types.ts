@@ -32,6 +32,7 @@ export interface Customer {
 export type InvoiceType = 'vehicle' | 'client';
 export type InvoiceStatus = 'draft' | 'issued' | 'cancelled';
 export type PaymentStatus = 'unpaid' | 'partially_paid' | 'paid';
+export type SignatoryMode = 'none' | 'badge' | 'signature';
 
 export interface LineItem {
   slNo: number;
@@ -103,6 +104,7 @@ export interface Invoice {
   bankDetails: BankDetails;
   notes?: string;
   paymentTerms?: string;
+  signatoryMode?: SignatoryMode;
   previousInvoiceNumbers?: string[];
   isdelete?: SoftDelete;
   issuedAt?: string;

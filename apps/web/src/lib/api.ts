@@ -147,10 +147,18 @@ export const api = {
     apiRequest(`/invoices/${id}/restore`, { method: 'POST' }),
   issueInvoice: (id: string) =>
     apiRequest(`/invoices/${id}/issue`, { method: 'POST' }),
-  previewInvoiceUrl: (id: string, withSignature = false) =>
-    `${getApiBaseUrl()}/invoices/${id}/preview${withSignature ? '?withSignature=true' : ''}`,
-  downloadInvoiceUrl: (id: string, withSignature = false) =>
-    `${getApiBaseUrl()}/invoices/${id}/pdf${withSignature ? '?withSignature=true' : ''}`,
+  previewInvoiceUrl: (id: string, modeOrWithSignature: boolean | 'none' | 'badge' | 'signature' = false) => {
+    if (typeof modeOrWithSignature === 'string') {
+      return `${getApiBaseUrl()}/invoices/${id}/preview?signatoryMode=${modeOrWithSignature}`;
+    }
+    return `${getApiBaseUrl()}/invoices/${id}/preview${modeOrWithSignature ? '?signatoryMode=signature' : ''}`;
+  },
+  downloadInvoiceUrl: (id: string, modeOrWithSignature: boolean | 'none' | 'badge' | 'signature' = false) => {
+    if (typeof modeOrWithSignature === 'string') {
+      return `${getApiBaseUrl()}/invoices/${id}/pdf?signatoryMode=${modeOrWithSignature}`;
+    }
+    return `${getApiBaseUrl()}/invoices/${id}/pdf${modeOrWithSignature ? '?signatoryMode=signature' : ''}`;
+  },
 
   // Quotations
   listQuotations: (params?: any) => {

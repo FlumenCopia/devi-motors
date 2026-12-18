@@ -5,7 +5,8 @@ import {
   PaymentStatus,
   LineItem,
   InvoiceCustomerSnapshot,
-  BankDetails
+  BankDetails,
+  SignatoryMode
 } from '../shared';
 
 export interface IInvoice extends Document {
@@ -34,6 +35,7 @@ export interface IInvoice extends Document {
   bankDetails: BankDetails;
   notes?: string;
   paymentTerms?: string;
+  signatoryMode?: SignatoryMode;
   previousInvoiceNumbers?: string[];
   isdelete?: {
     status: boolean;
@@ -132,6 +134,11 @@ const InvoiceSchema = new Schema<IInvoice>(
     },
     notes: { type: String },
     paymentTerms: { type: String, default: 'Immediate upon invoice submission' },
+    signatoryMode: {
+      type: String,
+      enum: ['none', 'badge', 'signature'],
+      default: 'badge'
+    },
     previousInvoiceNumbers: [{ type: String, trim: true }],
     isdelete: {
       status: { type: Boolean, default: false, index: true },

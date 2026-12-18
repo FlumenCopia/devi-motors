@@ -12,11 +12,53 @@ import {
   calculateLineItem,
   calculateDocumentTotals,
   validateOrderInvoiceDates,
-  getFinancialYear
+  getFinancialYear,
+  SignatoryMode
 } from '../shared';
 
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function parseSignatoryMode(value: any): SignatoryMode | undefined {
+  if (value === 'none' || value === 'badge' || value === 'signature') {
+    return value;
+  }
+  return undefined;
+}
+
+function resolvePdfSignatoryOptions(
+  query: any,
+  savedMode?: string
+): { withStamp: boolean; withSignature: boolean } {
+  const queryMode = parseSignatoryMode(query?.signatoryMode || query?.mode);
+  if (queryMode) {
+    return {
+      withStamp: queryMode !== 'none',
+      withSignature: queryMode === 'signature'
+    };
+  }
+
+  const stampParamExplicitFalse =
+    query?.withStamp === 'false' ||
+    query?.stamp === 'false' ||
+    query?.noStamp === 'true' ||
+    query?.noSeal === 'true';
+  const sigParamExplicitTrue = query?.withSignature === 'true' || query?.signature === 'true';
+  const sigParamExplicitFalse = query?.withSignature === 'false' || query?.signature === 'false';
+
+  if (stampParamExplicitFalse || sigParamExplicitTrue || sigParamExplicitFalse) {
+    return {
+      withStamp: !stampParamExplicitFalse,
+      withSignature: sigParamExplicitTrue
+    };
+  }
+
+  const effectiveMode: SignatoryMode = parseSignatoryMode(savedMode) || 'badge';
+  return {
+    withStamp: effectiveMode !== 'none',
+    withSignature: effectiveMode === 'signature'
+  };
 }
 
 export async function checkInvoiceNumberAvailable(req: Request, res: Response): Promise<void> {
@@ -167,7 +209,8 @@ export async function createInvoiceDraft(req: AuthRequest, res: Response): Promi
       hsnCode,
       lineItems,
       notes,
-      paymentTerms
+      paymentTerms,
+      signatoryMode
     } = req.body;
 
     // Validate dates if orderDate provided
@@ -259,7 +302,8 @@ export async function createInvoiceDraft(req: AuthRequest, res: Response): Promi
         gpay: '9447138617'
       },
       notes,
-      paymentTerms: paymentTerms || 'Immediate upon invoice submission'
+      paymentTerms: paymentTerms || 'Immediate upon invoice submission',
+      signatoryMode: parseSignatoryMode(signatoryMode) || 'badge'
     });
 
     res.status(201).json({ success: true, invoice });
@@ -428,7 +472,8 @@ export async function updateInvoice(req: AuthRequest, res: Response): Promise<vo
       hsnCode,
       lineItems,
       notes,
-      paymentTerms
+      paymentTerms,
+      signatoryMode
     } = req.body;
 
     // Validate and update invoice number if provided
@@ -535,6 +580,8 @@ export async function updateInvoice(req: AuthRequest, res: Response): Promise<vo
     invoice.balanceDue = totals.totalAmount - (invoice.amountPaid || 0);
     if (notes !== undefined) invoice.notes = notes;
     if (paymentTerms !== undefined) invoice.paymentTerms = paymentTerms;
+    const parsedSignatoryMode = parseSignatoryMode(signatoryMode);
+    if (parsedSignatoryMode) invoice.signatoryMode = parsedSignatoryMode;
 
     await invoice.save();
 
@@ -558,15 +605,15 @@ export async function updateInvoice(req: AuthRequest, res: Response): Promise<vo
 export async function previewInvoiceHtml(req: Request, res: Response): Promise<void> {
   try {
     const { id } = req.params;
-    const withSignature = req.query.withSignature === 'true' || req.query.signature === 'true';
     const autoPrint = req.query.autoPrint === 'true' || req.query.print === 'true';
     const invoice = await InvoiceModel.findById(id);
     if (!invoice) {
       res.status(404).send('Invoice not found');
       return;
     }
+    const { withStamp, withSignature } = resolvePdfSignatoryOptions(req.query, invoice.signatoryMode);
     const settings = (await CompanySettingsModel.findOne()) || (new CompanySettingsModel() as any);
-    const html = generateInvoiceHtml(invoice, settings, { withSignature, autoPrint });
+    const html = generateInvoiceHtml(invoice, settings, { withStamp, withSignature, autoPrint });
     res.setHeader('Content-Type', 'text/html');
     res.send(html);
   } catch (error: any) {
@@ -577,19 +624,19 @@ export async function previewInvoiceHtml(req: Request, res: Response): Promise<v
 export async function downloadInvoicePdf(req: Request, res: Response): Promise<void> {
   try {
     const { id } = req.params;
-    const withSignature = req.query.withSignature === 'true' || req.query.signature === 'true';
     const autoPrint = req.query.autoPrint === 'true' || req.query.print === 'true';
     const invoice = await InvoiceModel.findById(id);
     if (!invoice) {
       res.status(404).json({ success: false, message: 'Invoice not found.' });
       return;
     }
+    const { withStamp, withSignature } = resolvePdfSignatoryOptions(req.query, invoice.signatoryMode);
     const settings = (await CompanySettingsModel.findOne()) || (new CompanySettingsModel() as any);
-    const html = generateInvoiceHtml(invoice, settings, { withSignature, autoPrint });
+    const html = generateInvoiceHtml(invoice, settings, { withStamp, withSignature, autoPrint });
     const pdfBuffer = await renderPdfBuffer(html);
 
     const safeNumber = invoice.invoiceNumber.replace(/[\/\\]/g, '-');
-    const suffix = withSignature ? '-with-signature' : '';
+    const suffix = !withStamp && !withSignature ? '-no-seal' : withSignature ? '-with-signature' : '';
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="Invoice-${safeNumber}${suffix}.pdf"`);
     res.setHeader('Content-Length', pdfBuffer.length);
@@ -600,8 +647,8 @@ export async function downloadInvoicePdf(req: Request, res: Response): Promise<v
       const invoice = await InvoiceModel.findById(req.params.id);
       if (invoice) {
         const settings = (await CompanySettingsModel.findOne()) || (new CompanySettingsModel() as any);
-        const withSignature = req.query.withSignature === 'true' || req.query.signature === 'true';
-        const html = generateInvoiceHtml(invoice, settings, { withSignature, autoPrint: true });
+        const { withStamp, withSignature } = resolvePdfSignatoryOptions(req.query, invoice.signatoryMode);
+        const html = generateInvoiceHtml(invoice, settings, { withStamp, withSignature, autoPrint: true });
         res.setHeader('Content-Type', 'text/html');
         res.send(html);
         return;
