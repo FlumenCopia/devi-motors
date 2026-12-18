@@ -578,7 +578,7 @@ export function generateInvoiceHtml(
           ${withStamp && stampSrc ? `<img src="${stampSrc}" class="stamp-badge" alt="Digital Stamp Badge">` : ''}
           ${withSignature && signatureSrc ? `<img src="${signatureSrc}" class="sig-overlay" alt="Authorized Signature">` : ''}
         </div>
-        <div class="auth-title">Authorized Signatory</div>
+        ${withStamp || withSignature ? `<div class="auth-title">Authorized Signatory</div>` : ''}
       </td>
     </tr>
   </table>
